@@ -1,0 +1,14 @@
+const tab = await eda.dmt_EditorControl.openDocument('<原工程 uuid，见 archive/README.md>');
+await eda.dmt_EditorControl.waitForDocumentReady(tab);
+await new Promise(r => setTimeout(r, 400));
+await eda.pcb_PrimitiveLine.create('VREF_BUF', 2, 2110, 2085, 2420, 2085, 10, false);
+await eda.pcb_Document.save();
+await eda.pcb_PrimitivePour.rebuildAllCopperRegions();
+await eda.pcb_Document.save();
+const items = [];
+const walk = n => { if (!n) return; if (Array.isArray(n)) return n.forEach(walk); if (typeof n !== 'object') return; if (n.errorType) { items.push(n); return; } Object.values(n).forEach(walk); };
+walk(await eda.pcb_Drc.check(true, false, true));
+const cnt = {}; items.forEach(i => cnt[i.errorType] = (cnt[i.errorType] || 0) + 1);
+const opens = items.filter(i => /Connection/.test(i.errorType)).map(i => `${i.net}@${Math.round(i.pos.x * 10)},${Math.round(i.pos.y * 10)}`);
+const clr = items.filter(i => /Clearance/.test(i.errorType)).map(i => `${Math.round(i.pos.x*10)},${Math.round(i.pos.y*10)}`);
+return { counts: cnt, opens, clr: clr.filter((c,i)=>clr.indexOf(c)===i) };
